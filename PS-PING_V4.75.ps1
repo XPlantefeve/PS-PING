@@ -214,20 +214,15 @@ function Get-ElapsedSec {
 function Get-PingTime {
     param([string]$TargetHost)
     # NOTE timeout : Test-Connection (PS 5.1) n'expose pas de parametre
-    # de timeout. Sur une cible injoignable, l'attente repose sur le
-    # comportement par defaut (~quelques secondes max).
-    # Alternative AVEC timeout precis (NECESSITE FullLanguage, pas CL) :
-    #   $p = New-Object System.Net.NetworkInformation.Ping
-    #   $r = $p.Send($TargetHost, 1000)   # 1000 ms
-    #   if ($r.Status -eq 'Success') { return [int]$r.RoundtripTime }
-    #   return -1
+    # de timeout. On utilise la classe WMI Win32_PingStatus, qui permet de
+    # préciser le TimeOut et est disponible en Constrained Language Mode.
     try {
-        $r = Test-Connection -ComputerName $TargetHost -Count 1 `
+        $f = 'Address = "{0}" And TimeOut = 1000' -f $TargetHost
+        $r = Get-CimInstance -ClassName Win32_PingStatus -Filter $f `
                              -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
         if ($null -ne $r) {
             $x = $r | Select-Object -First 1
             if ($null -ne $x.ResponseTime) { return [int]$x.ResponseTime }
-            if ($null -ne $x.Latency)      { return [int]$x.Latency }
         }
         return -1
     } catch { return -1 }
